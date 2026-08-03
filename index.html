@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IT知識ゼロからITエンジニアへ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand"><span class="dot"></span>status: 学習中... / uptime 継続中</div>
+    <nav class="tag-filter" id="tagFilter">
+      <button class="tag-btn active" data-tag="all">すべて</button>
+      <button class="tag-btn" data-tag="vtuber">Vtuber製作</button>
+      <button class="tag-btn" data-tag="programming">プログラミング</button>
+      <button class="tag-btn" data-tag="blog">ブログ</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <p class="eyebrow">個人開発ログ</p>
+    <h1 class="title">IT知識ゼロから<br><span class="grad">ITエンジニア</span>へ</h1>
+    <p class="subtitle">
+      未経験から独学でプログラミングを学びながら、Vtuberモデルの製作や配信環境の構築にも挑戦中。
+      できるようになったこと、つまずいたこと、考えたことを記録していくブログです。
+    </p>
+    <span class="typewriter">$ わからないことを、わかるまで書く。</span>
+
+    <div class="level-card">
+      <div class="level-row">
+        <span class="stage-now">現在地：独学エンジニア見習い</span>
+        <span class="stage-goal">目標：実務で通用するエンジニア</span>
+      </div>
+      <div class="exp-track">
+        <div class="exp-fill"></div>
+      </div>
+      <p class="exp-caption">EXP 38% — 直近の学習：HTML+CSS / JavaScript / java / Live2D連携 / 記事執筆</p>
+    </div>
+  </section>
+
+  <section class="section wrap" id="posts">
+    <div class="section-head">
+      <h2>投稿一覧</h2>
+      <span class="result-count" id="resultCount">6件表示中</span>
+    </div>
+
+    <div class="grid" id="grid">
+      <!-- カードはJSで生成 -->
+    </div>
+
+    <p class="empty-state" id="emptyState">該当する投稿がまだありません。</p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div class="foot-row">
+    <span>IT知識ゼロからITエンジニアへ</span>
+    <span>個人運営 / 学習記録サイト</span>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+
+</body>
+</html>
