@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>広告区画マーケットプレイス | 100万区画グリッド</title>
+<style>
+  :root {
+    --bg-void: #0d0f12;
+    --panel: #14171c;
+    --panel-raised: #191d23;
+    --grid-line: #232830;
+    --hairline: #262b33;
+    --text-primary: #f2f3f1;
+    --text-muted: #8b92a0;
+    --text-faint: #565d6b;
+    --signal-live: #3ddc84;
+    --signal-urgent: #ff6b4a;
+    --signal-hold: #e8b84b;
+    --font-display: 'IBM Plex Mono', 'Courier New', monospace;
+    --font-body: 'Manrope', -apple-system, 'Hiragino Sans', 'Yu Gothic', sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    height: 100%;
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* ---------- ヘッダー ---------- */
+  header {
+    padding: 20px 28px 16px;
+    border-bottom: 1px solid var(--hairline);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  header .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  header h1 {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    margin: 0;
+  }
+
+  header .grid-scale {
+    font-family: var(--font-display);
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  header .progress {
+    font-family: var(--font-display);
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  header .progress-bar {
+    width: 160px;
+    height: 4px;
+    background: var(--grid-line);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  header .progress-bar-fill {
+    height: 100%;
+    background: var(--signal-live);
+    width: 0%;
+  }
+
+  /* ---------- メインレイアウト ---------- */
+  .layout {
+    flex: 1;
+    display: flex;
+    gap: 20px;
+    padding: 20px 28px 28px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  /* ---------- キャンバスパネル ---------- */
+  .canvas-panel {
+    background: var(--panel);
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    padding: 14px;
+    flex: 0 0 auto;
+  }
+
+  .canvas-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .canvas-toolbar .coords {
+    font-family: var(--font-display);
+    color: var(--text-faint);
+  }
+
+  .zoom-controls {
+    display: flex;
+    gap: 6px;
+  }
+
+  .zoom-controls button {
+    width: 26px;
+    height: 26px;
+    background: var(--panel-raised);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 13px;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .zoom-controls button:hover {
+    border-color: var(--signal-live);
+    color: var(--signal-live);
+  }
+
+  #viewport {
+    display: block;
+    background: var(--grid-line);
+    border-radius: 3px;
+    cursor: crosshair;
+    touch-action: none; /* キャンバス上でのスワイプ/ピンチをブラウザの画面操作に奪われないようにする */
+    max-width: 100%;
+  }
+
+  #viewport.panning {
+    cursor: grab;
+  }
+
+  .mode-toggle {
+    display: none; /* デスクトップでは不要。タッチ環境のときだけ表示する */
+    gap: 6px;
+  }
+
+  .mode-toggle button {
+    padding: 6px 10px;
+    background: var(--panel-raised);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .mode-toggle button.active {
+    border-color: var(--signal-live);
+    color: var(--signal-live);
+  }
+
+  .touch-device .mode-toggle {
+    display: flex;
+  }
+
+  .hint-touch { display: none; }
+  .touch-device .hint-touch { display: block; }
+  .touch-device .hint-desktop { display: none; }
+
+  .canvas-hint {
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--text-faint);
+    line-height: 1.6;
+  }
+
+  .canvas-hint kbd {
+    background: var(--panel-raised);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: var(--font-display);
+    font-size: 10px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+  }
+
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .swatch.available { background: var(--grid-line); border: 1px solid var(--hairline); }
+  .swatch.sold { background: var(--signal-live); }
+  .swatch.reserved { background: var(--signal-hold); }
+  .swatch.selected { background: transparent; border: 1px solid var(--signal-urgent); }
+
+  /* ---------- サイドパネル ---------- */
+  .side-panel {
+    width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    padding: 18px;
+  }
+
+  .card h2 {
+    font-size: 13px;
+    margin: 0 0 12px;
+    color: var(--text-primary);
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+
+  .stat-row .label {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .stat-row .value {
+    font-family: var(--font-display);
+    font-size: 15px;
+  }
+
+  .stat-row .value.accent { color: var(--signal-live); }
+
+  .warning-msg {
+    font-size: 11px;
+    color: var(--signal-urgent);
+    margin-top: 6px;
+    display: none;
+  }
+
+  .warning-msg.show { display: block; }
+
+  .field {
+    margin-bottom: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .field input[type="text"],
+  .field input[type="email"] {
+    width: 100%;
+    background: var(--bg-void);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    padding: 8px 10px;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 13px;
+  }
+
+  .field input[type="file"] {
+    width: 100%;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .preview-wrap {
+    margin-top: 8px;
+  }
+
+  .preview-wrap img {
+    max-width: 100%;
+    max-height: 70px;
+    border-radius: 3px;
+    border: 1px solid var(--hairline);
+    display: none;
+  }
+
+  .submit-btn {
+    width: 100%;
+    padding: 11px;
+    background: var(--signal-live);
+    border: none;
+    border-radius: 3px;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 13px;
+    color: #06210f;
+    cursor: pointer;
+  }
+
+  .submit-btn:disabled {
+    background: var(--grid-line);
+    color: var(--text-faint);
+    cursor: not-allowed;
+  }
+
+  .status-msg {
+    margin-top: 10px;
+    font-size: 12px;
+    min-height: 16px;
+    line-height: 1.5;
+  }
+
+  .status-msg.error { color: var(--signal-urgent); }
+  .status-msg.success { color: var(--signal-live); }
+
+  .integration-note {
+    font-size: 11px;
+    color: var(--text-faint);
+    line-height: 1.7;
+    border-top: 1px dashed var(--hairline);
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+
+  .integration-note strong {
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    .side-panel { width: 100%; }
+  }
+
+  @media (max-width: 600px) {
+    header { padding: 14px 16px 12px; }
+    header .grid-scale { display: none; } /* 狭い画面では副題を省略して詰まりを防ぐ */
+    .layout { padding: 12px 14px 20px; gap: 14px; }
+    .canvas-panel { padding: 10px; width: 100%; }
+    .card { padding: 14px; }
+
+    /* タップ操作なので、ボタン類は指で押しやすい大きさに広げる */
+    .zoom-controls button,
+    .mode-toggle button {
+      width: 40px;
+      height: 40px;
+      font-size: 15px;
+    }
+    .mode-toggle button { width: auto; padding: 0 12px; }
+
+    .submit-btn { padding: 14px; font-size: 14px; }
+    .field input[type="text"],
+    .field input[type="email"] {
+      padding: 10px 12px;
+      font-size: 16px; /* iOSでの自動ズームを防ぐため16px以上にする */
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header>
+    <div class="brand">
+      <h1>広告区画マーケットプレイス</h1>
+      <span class="grid-scale">1,000 × 1,000 グリッド ・ 合計 1,000,000 区画</span>
+    </div>
+    <div class="progress">
+      <span id="soldPercentLabel">0.0% 販売済み</span>
+      <div class="progress-bar"><div class="progress-bar-fill" id="progressFill"></div></div>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <div class="canvas-panel">
+      <div class="canvas-toolbar">
+        <span class="coords" id="coordsReadout">row: -, col: -</span>
+        <div class="mode-toggle" id="modeToggle">
+          <button type="button" id="modeSelectBtn" class="active">選択</button>
+          <button type="button" id="modePanBtn">移動</button>
+        </div>
+        <div class="zoom-controls">
+          <button type="button" id="zoomOutBtn" title="縮小">−</button>
+          <button type="button" id="fitBtn" title="全体表示">⊡</button>
+          <button type="button" id="zoomInBtn" title="拡大">+</button>
+        </div>
+      </div>
+
+      <canvas id="viewport" width="700" height="700"></canvas>
+
+      <div class="legend">
+        <span><span class="swatch available"></span>空き</span>
+        <span><span class="swatch sold"></span>販売済み</span>
+        <span><span class="swatch reserved"></span>決済処理中</span>
+        <span><span class="swatch selected"></span>選択中</span>
+      </div>
+
+      <p class="canvas-hint hint-desktop">
+        ドラッグで範囲選択。<kbd>Shift</kbd>+ドラッグで選択範囲を追加。
+        <kbd>Space</kbd>を押しながらドラッグ、またはホイールクリックドラッグで画面移動。
+        マウスホイールで拡大・縮小。
+      </p>
+      <p class="canvas-hint hint-touch">
+        指1本のドラッグで区画を選択（上の「選択」「移動」ボタンで切り替え可能）。
+        指2本でつまむように動かすと拡大・縮小しながら画面も移動できます。
+      </p>
+    </div>
+
+    <div class="side-panel">
+
+      <div class="card">
+        <h2>選択中の区画</h2>
+        <div class="stat-row">
+          <span class="label">選択区画数</span>
+          <span class="value accent" id="selectedCount">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="label">単価（税込）</span>
+          <span class="value" id="pricePerCellLabel">¥100 / 区画</span>
+        </div>
+        <div class="stat-row">
+          <span class="label">合計金額（税込）</span>
+          <span class="value accent" id="totalPrice">¥0</span>
+        </div>
+        <div class="warning-msg" id="capWarning">
+          一度に選択できるのは <span id="maxCellsLabel"></span> 区画までです。選択範囲を狭めてください。
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>掲載内容を入力</h2>
+        <form id="purchaseForm">
+          <div class="field">
+            <label for="linkUrl">リンク先URL（必須）</label>
+            <input type="text" id="linkUrl" placeholder="https://example.com" required>
+          </div>
+
+          <div class="field">
+            <label for="hoverText">マウスオーバー時の説明文（任意）</label>
+            <input type="text" id="hoverText" placeholder="例: 当店のオンラインショップはこちら">
+          </div>
+
+          <div class="field">
+            <label for="purchaserEmail">連絡用メールアドレス（必須）</label>
+            <input type="email" id="purchaserEmail" placeholder="you@example.com" required>
+          </div>
+
+          <div class="field">
+            <label for="imageFile">掲載する画像（png / jpg / gif、2MBまで）</label>
+            <input type="file" id="imageFile" accept="image/png, image/jpeg, image/gif" required>
+            <div class="preview-wrap"><img id="imagePreview" alt="プレビュー"></div>
+          </div>
+
+          <button type="submit" class="submit-btn" id="submitBtn" disabled>区画を選択してください</button>
+          <div class="status-msg" id="statusMsg"></div>
+
+          <div class="integration-note">
+            <strong>実装メモ:</strong> この「確保する」ボタンは、区画の選択内容と入力フォームの検証までを行い、
+            送信直前の状態で止めています。決済システムと接続する際は、送信処理の中にある
+            <code>stubReserveOrder()</code> を、実際のバックエンドAPI呼び出し（決済ページへのリダイレクト）に
+            置き換えてください。
+          </div>
+        </form>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ==========================================================
+   1,000 x 1,000（100万区画）のグリッドを扱うための設計:
+
+   ・区画ひとつひとつをDOM要素にすると100万個のdivになりブラウザが確実に落ちるため、
+     全区画の状態は Uint8Array(1,000,000) というメモリ上の配列だけで管理し、
+     見た目は Canvas に「オフスクリーンの1000x1000ピクセル画像」として一度だけ描画する。
+   ・実際に画面に見えている部分（ズーム・パン後の範囲）だけを、
+     その1000x1000画像から切り出して拡大描画する（drawImageで一発）。
+     これにより区画数が100万でも動作は軽い。
+   ========================================================== */
+
+const GRID_SIZE = 1000;              // 1辺の区画数
+const TOTAL_CELLS = GRID_SIZE * GRID_SIZE; // 1,000,000
+const MAX_SELECTABLE_CELLS = 100;    // 一度の注文で選択できる上限
+const PRICE_PER_CELL_YEN = 100;      // 1区画あたりの価格（税込）
+
+// 0 = 空き, 1 = 決済処理中(他ユーザーが仮押さえ中), 2 = 販売済み
+const cellStatus = new Uint8Array(TOTAL_CELLS);
+
+// ---- 見た目確認用のダミーデータ（実際はサーバーから取得した状態に置き換える） ----
+function seedDemoData() {
+  const soldCount = Math.floor(TOTAL_CELLS * 0.018);
+  const reservedCount = Math.floor(TOTAL_CELLS * 0.004);
+  for (let i = 0; i < soldCount; i++) {
+    cellStatus[Math.floor(Math.random() * TOTAL_CELLS)] = 2;
+  }
+  for (let i = 0; i < reservedCount; i++) {
+    cellStatus[Math.floor(Math.random() * TOTAL_CELLS)] = 1;
+  }
+}
+seedDemoData();
+
+// ---- オフスクリーンの「全体マップ」キャンバス（1000x1000px = 1区画1ピクセル） ----
+const bufferCanvas = document.createElement('canvas');
+bufferCanvas.width = GRID_SIZE;
+bufferCanvas.height = GRID_SIZE;
+const bufferCtx = bufferCanvas.getContext('2d', { willReadFrequently: false });
+
+const COLOR_AVAILABLE = '#232830';
+const COLOR_RESERVED = '#e8b84b';
+const COLOR_SOLD = '#3ddc84';
+
+function colorForStatus(status) {
+  if (status === 2) return COLOR_SOLD;
+  if (status === 1) return COLOR_RESERVED;
+  return COLOR_AVAILABLE;
+}
+
+function paintFullBuffer() {
+  // ステータスごとにまとめて塗るほうが、1区画ずつ呼ぶより高速
+  bufferCtx.fillStyle = COLOR_AVAILABLE;
+  bufferCtx.fillRect(0, 0, GRID_SIZE, GRID_SIZE);
+
+  bufferCtx.fillStyle = COLOR_RESERVED;
+  for (let i = 0; i < TOTAL_CELLS; i++) {
+    if (cellStatus[i] === 1) {
+      bufferCtx.fillRect(i % GRID_SIZE, Math.floor(i / GRID_SIZE), 1, 1);
+    }
+  }
+  bufferCtx.fillStyle = COLOR_SOLD;
+  for (let i = 0; i < TOTAL_CELLS; i++) {
+    if (cellStatus[i] === 2) {
+      bufferCtx.fillRect(i % GRID_SIZE, Math.floor(i / GRID_SIZE), 1, 1);
+    }
+  }
+}
+paintFullBuffer();
+
+function updateSoldPercentLabel() {
+  let soldCount = 0;
+  for (let i = 0; i < TOTAL_CELLS; i++) {
+    if (cellStatus[i] === 2) soldCount++;
+  }
+  const pct = (soldCount / TOTAL_CELLS) * 100;
+  document.getElementById('soldPercentLabel').textContent = pct.toFixed(1) + '% 販売済み';
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+updateSoldPercentLabel();
+
+// ---- 表示用（見えている）キャンバス ----
+// スマートフォンの画面幅に合わせてキャンバスの実解像度そのものを変える。
+// CSSで縮小表示するのではなく実解像度を変えるのは、マウス/タッチ座標の
+// 変換計算（screenToGrid等）を、拡大率のズレなしにシンプルに保つため。
+const viewport = document.getElementById('viewport');
+const vctx = viewport.getContext('2d');
+vctx.imageSmoothingEnabled = false;
+
+let VIEW_W = 700;
+let VIEW_H = 700;
+let MIN_SCALE = VIEW_W / GRID_SIZE; // 全体がちょうど収まる倍率
+const MAX_SCALE = 24;               // 1区画=24pxまで拡大可能
+
+let scale = MIN_SCALE; // 1区画あたりの画面ピクセル数
+let viewX = 0;         // 画面左上に表示しているグリッド座標(列)
+let viewY = 0;         // 画面左上に表示しているグリッド座標(行)
+
+function resizeCanvasToContainer() {
+  const panel = document.querySelector('.canvas-panel');
+  // パネルのpadding分を差し引いた、実際にキャンバスへ使える横幅
+  const available = panel.clientWidth - 2;
+  const size = Math.round(Math.max(240, Math.min(available, 700)));
+
+  if (size === VIEW_W) return; // 変化がなければ何もしない
+
+  VIEW_W = size;
+  VIEW_H = size;
+  viewport.width = VIEW_W;
+  viewport.height = VIEW_H;
+
+  MIN_SCALE = VIEW_W / GRID_SIZE;
+  scale = Math.max(scale, MIN_SCALE);
+
+  vctx.imageSmoothingEnabled = false;
+  clampView();
+  render();
+}
+
+function clampView() {
+  const viewWCells = VIEW_W / scale;
+  const viewHCells = VIEW_H / scale;
+  const maxX = Math.max(0, GRID_SIZE - viewWCells);
+  const maxY = Math.max(0, GRID_SIZE - viewHCells);
+  viewX = Math.min(Math.max(viewX, 0), maxX);
+  viewY = Math.min(Math.max(viewY, 0), maxY);
+}
+
+// ---- 選択状態 ----
+let committedRects = [];     // 確定した選択矩形のリスト [{r1,c1,r2,c2}, ...]
+let previewRect = null;      // ドラッグ中のプレビュー矩形
+let selectedSet = new Set(); // 実際に選択された区画index（占有済みは自動除外）
+
+let mode = null;              // null | 'selecting' | 'panning'
+let dragAnchorGrid = null;    // 選択開始時のグリッド座標
+let panAnchorScreen = null;   // パン開始時のスクリーン座標
+let panAnchorView = null;     // パン開始時の viewX/viewY
+let spacePressed = false;
+
+function screenToGrid(px, py) {
+  const col = Math.floor(viewX + px / scale);
+  const row = Math.floor(viewY + py / scale);
+  return {
+    row: Math.min(Math.max(row, 0), GRID_SIZE - 1),
+    col: Math.min(Math.max(col, 0), GRID_SIZE - 1)
+  };
+}
+
+function normalizeRect(rect) {
+  return {
+    r1: Math.min(rect.r1, rect.r2),
+    r2: Math.max(rect.r1, rect.r2),
+    c1: Math.min(rect.c1, rect.c2),
+    c2: Math.max(rect.c1, rect.c2)
+  };
+}
+
+function recomputeSelection() {
+  selectedSet.clear();
+  let capped = false;
+
+  const allRects = previewRect ? [...committedRects, previewRect] : committedRects;
+
+  outer:
+  for (const raw of allRects) {
+    const rect = normalizeRect(raw);
+    for (let r = rect.r1; r <= rect.r2; r++) {
+      for (let c = rect.c1; c <= rect.c2; c++) {
+        const idx = r * GRID_SIZE + c;
+        if (cellStatus[idx] === 0) {
+          if (selectedSet.size >= MAX_SELECTABLE_CELLS) {
+            capped = true;
+            break outer;
+          }
+          selectedSet.add(idx);
+        }
+      }
+    }
+  }
+
+  updateSidePanel(capped);
+}
+
+function updateSidePanel(capped) {
+  const count = selectedSet.size;
+  document.getElementById('selectedCount').textContent = count.toLocaleString('ja-JP');
+  document.getElementById('totalPrice').textContent =
+    '¥' + (count * PRICE_PER_CELL_YEN).toLocaleString('ja-JP');
+
+  const warningEl = document.getElementById('capWarning');
+  document.getElementById('maxCellsLabel').textContent = MAX_SELECTABLE_CELLS.toLocaleString('ja-JP');
+  warningEl.classList.toggle('show', capped);
+
+  const submitBtn = document.getElementById('submitBtn');
+  if (count === 0) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = '区画を選択してください';
+  } else {
+    submitBtn.disabled = false;
+    submitBtn.textContent = `${count.toLocaleString('ja-JP')}区画を確保する`;
+  }
+}
+
+// ---- 描画 ----
+function render() {
+  clampView();
+
+  const viewWCells = VIEW_W / scale;
+  const viewHCells = VIEW_H / scale;
+
+  vctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  vctx.drawImage(
+    bufferCanvas,
+    viewX, viewY, viewWCells, viewHCells,
+    0, 0, VIEW_W, VIEW_H
+  );
+
+  // グリッド線は、ある程度拡大したときだけ描く（縮小時は視覚ノイズになるので省略）
+  if (scale >= 6) {
+    vctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    vctx.lineWidth = 1;
+    const startCol = Math.floor(viewX);
+    const endCol = Math.ceil(viewX + viewWCells);
+    const startRow = Math.floor(viewY);
+    const endRow = Math.ceil(viewY + viewHCells);
+
+    vctx.beginPath();
+    for (let c = startCol; c <= endCol; c++) {
+      const x = Math.round((c - viewX) * scale) + 0.5;
+      vctx.moveTo(x, 0);
+      vctx.lineTo(x, VIEW_H);
+    }
+    for (let r = startRow; r <= endRow; r++) {
+      const y = Math.round((r - viewY) * scale) + 0.5;
+      vctx.moveTo(0, y);
+      vctx.lineTo(VIEW_W, y);
+    }
+    vctx.stroke();
+  }
+
+  // 選択中の矩形（確定分 + ドラッグ中プレビュー）
+  const allRects = previewRect ? [...committedRects, previewRect] : committedRects;
+  vctx.strokeStyle = '#ff6b4a';
+  vctx.fillStyle = 'rgba(255,107,74,0.15)';
+  vctx.lineWidth = 2;
+
+  for (const raw of allRects) {
+    const rect = normalizeRect(raw);
+    const sx = (rect.c1 - viewX) * scale;
+    const sy = (rect.r1 - viewY) * scale;
+    const sw = (rect.c2 - rect.c1 + 1) * scale;
+    const sh = (rect.r2 - rect.r1 + 1) * scale;
+    vctx.fillRect(sx, sy, sw, sh);
+    vctx.strokeRect(sx, sy, sw, sh);
+  }
+}
+
+// ---- ズーム ----
+function zoomAt(px, py, factor) {
+  const gridBefore = screenToGrid(px, py);
+  scale = Math.min(Math.max(scale * factor, MIN_SCALE), MAX_SCALE);
+
+  // ズーム後もカーソル位置のグリッド座標が変わらないように view を調整
+  viewX = gridBefore.col - px / scale;
+  viewY = gridBefore.row - py / scale;
+
+  clampView();
+  render();
+}
+
+document.getElementById('zoomInBtn').addEventListener('click', () => zoomAt(VIEW_W / 2, VIEW_H / 2, 1.4));
+document.getElementById('zoomOutBtn').addEventListener('click', () => zoomAt(VIEW_W / 2, VIEW_H / 2, 1 / 1.4));
+document.getElementById('fitBtn').addEventListener('click', () => {
+  scale = MIN_SCALE;
+  viewX = 0;
+  viewY = 0;
+  render();
+});
+
+viewport.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = viewport.getBoundingClientRect();
+  const px = e.clientX - rect.left;
+  const py = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  zoomAt(px, py, factor);
+}, { passive: false });
+
+// ---- タッチデバイス向けのモード切り替え（1本指で「選択」か「移動」か） ----
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+if (isTouchDevice) {
+  document.body.classList.add('touch-device');
+}
+
+let touchMode = 'select'; // 'select' | 'pan'（タッチ環境で1本指ドラッグをどちらとして扱うか）
+const modeSelectBtn = document.getElementById('modeSelectBtn');
+const modePanBtn = document.getElementById('modePanBtn');
+
+modeSelectBtn.addEventListener('click', () => {
+  touchMode = 'select';
+  modeSelectBtn.classList.add('active');
+  modePanBtn.classList.remove('active');
+});
+modePanBtn.addEventListener('click', () => {
+  touchMode = 'pan';
+  modePanBtn.classList.add('active');
+  modeSelectBtn.classList.remove('active');
+});
+
+// ---- キーボード（Space でパンモード） ----
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') spacePressed = true;
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') spacePressed = false;
+});
+
+// ---- マウス操作 ----
+viewport.addEventListener('mousedown', (e) => {
+  const rect = viewport.getBoundingClientRect();
+  const px = e.clientX - rect.left;
+  const py = e.clientY - rect.top;
+
+  if (spacePressed || e.button === 1) {
+    mode = 'panning';
+    panAnchorScreen = { x: e.clientX, y: e.clientY };
+    panAnchorView = { x: viewX, y: viewY };
+    viewport.classList.add('panning');
+  } else if (e.button === 0) {
+    mode = 'selecting';
+    dragAnchorGrid = screenToGrid(px, py);
+    previewRect = { r1: dragAnchorGrid.row, c1: dragAnchorGrid.col, r2: dragAnchorGrid.row, c2: dragAnchorGrid.col };
+    recomputeSelection();
+    render();
+  }
+});
+
+window.addEventListener('mousemove', (e) => {
+  const rect = viewport.getBoundingClientRect();
+  const px = e.clientX - rect.left;
+  const py = e.clientY - rect.top;
+
+  if (px >= 0 && py >= 0 && px <= VIEW_W && py <= VIEW_H) {
+    const g = screenToGrid(px, py);
+    document.getElementById('coordsReadout').textContent = `row: ${g.row}, col: ${g.col}`;
+  }
+
+  if (mode === 'panning') {
+    const dx = (e.clientX - panAnchorScreen.x) / scale;
+    const dy = (e.clientY - panAnchorScreen.y) / scale;
+    viewX = panAnchorView.x - dx;
+    viewY = panAnchorView.y - dy;
+    render();
+  } else if (mode === 'selecting') {
+    const g = screenToGrid(px, py);
+    previewRect = { r1: dragAnchorGrid.row, c1: dragAnchorGrid.col, r2: g.row, c2: g.col };
+    recomputeSelection();
+    render();
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (mode === 'selecting' && previewRect) {
+    if (e.shiftKey) {
+      committedRects.push(previewRect);
+    } else {
+      committedRects = [previewRect];
+    }
+    previewRect = null;
+    recomputeSelection();
+    render();
+  }
+  if (mode === 'panning') {
+    viewport.classList.remove('panning');
+  }
+  mode = null;
+});
+
+// ---- タッチ操作 ----
+// 1本指: モード切り替えボタンに応じて「範囲選択」または「画面移動」
+// 2本指: ピンチで拡大縮小しながら、指の中間点の移動でそのまま画面も移動する
+let lastPinchDist = null;
+
+function touchPoint(touch, rect) {
+  return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
+}
+
+function touchMidAndDist(touches, rect) {
+  const p0 = touchPoint(touches[0], rect);
+  const p1 = touchPoint(touches[1], rect);
+  return {
+    midX: (p0.x + p1.x) / 2,
+    midY: (p0.y + p1.y) / 2,
+    dist: Math.hypot(p1.x - p0.x, p1.y - p0.y)
+  };
+}
+
+viewport.addEventListener('touchstart', (e) => {
+  const rect = viewport.getBoundingClientRect();
+
+  if (e.touches.length === 1) {
+    const p = touchPoint(e.touches[0], rect);
+    if (touchMode === 'pan') {
+      mode = 'panning';
+      panAnchorScreen = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      panAnchorView = { x: viewX, y: viewY };
+    } else {
+      mode = 'selecting';
+      dragAnchorGrid = screenToGrid(p.x, p.y);
+      previewRect = { r1: dragAnchorGrid.row, c1: dragAnchorGrid.col, r2: dragAnchorGrid.row, c2: dragAnchorGrid.col };
+      recomputeSelection();
+      render();
+    }
+  } else if (e.touches.length === 2) {
+    // 指を2本に増やしたら、進行中の選択操作はキャンセルしてピンチ操作へ切り替える
+    mode = 'pinch';
+    previewRect = null;
+    recomputeSelection();
+    lastPinchDist = touchMidAndDist(e.touches, rect).dist;
+  }
+  e.preventDefault();
+}, { passive: false });
+
+viewport.addEventListener('touchmove', (e) => {
+  const rect = viewport.getBoundingClientRect();
+
+  if (mode === 'selecting' && e.touches.length === 1) {
+    const p = touchPoint(e.touches[0], rect);
+    const g = screenToGrid(p.x, p.y);
+    previewRect = { r1: dragAnchorGrid.row, c1: dragAnchorGrid.col, r2: g.row, c2: g.col };
+    recomputeSelection();
+    render();
+  } else if (mode === 'panning' && e.touches.length === 1) {
+    const dx = (e.touches[0].clientX - panAnchorScreen.x) / scale;
+    const dy = (e.touches[0].clientY - panAnchorScreen.y) / scale;
+    viewX = panAnchorView.x - dx;
+    viewY = panAnchorView.y - dy;
+    render();
+  } else if (mode === 'pinch' && e.touches.length === 2) {
+    const geo = touchMidAndDist(e.touches, rect);
+    if (lastPinchDist) {
+      const factor = geo.dist / lastPinchDist;
+      zoomAt(geo.midX, geo.midY, factor);
+    }
+    lastPinchDist = geo.dist;
+  }
+  e.preventDefault();
+}, { passive: false });
+
+viewport.addEventListener('touchend', (e) => {
+  if (mode === 'selecting' && previewRect) {
+    // タッチ操作にはShiftキーがないため、常に新しい範囲で選択を置き換える
+    committedRects = [previewRect];
+    previewRect = null;
+    recomputeSelection();
+    render();
+  }
+  if (e.touches.length === 0) {
+    mode = null;
+    lastPinchDist = null;
+  }
+  e.preventDefault();
+}, { passive: false });
+
+// ---- 画像プレビュー ----
+const imageInput = document.getElementById('imageFile');
+const imagePreview = document.getElementById('imagePreview');
+
+imageInput.addEventListener('change', () => {
+  const file = imageInput.files[0];
+  if (!file) {
+    imagePreview.style.display = 'none';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    imagePreview.src = e.target.result;
+    imagePreview.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+});
+
+// ---- フォーム送信（決済連携の一歩手前で止めている部分） ----
+const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
+const MAX_FILE_SIZE = 2 * 1024 * 1024;
+
+function isValidHttpUrl(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+document.getElementById('purchaseForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const statusMsg = document.getElementById('statusMsg');
+  statusMsg.textContent = '';
+  statusMsg.className = 'status-msg';
+
+  if (selectedSet.size === 0) {
+    statusMsg.textContent = '区画を1つ以上選択してください。';
+    statusMsg.classList.add('error');
+    return;
+  }
+  if (selectedSet.size > MAX_SELECTABLE_CELLS) {
+    statusMsg.textContent = `一度に選択できるのは${MAX_SELECTABLE_CELLS}区画までです。`;
+    statusMsg.classList.add('error');
+    return;
+  }
+
+  const linkUrl = document.getElementById('linkUrl').value.trim();
+  const hoverText = document.getElementById('hoverText').value.trim();
+  const purchaserEmail = document.getElementById('purchaserEmail').value.trim();
+  const imageFile = imageInput.files[0];
+
+  if (!isValidHttpUrl(linkUrl)) {
+    statusMsg.textContent = 'リンクURLの形式が正しくありません（http/httpsで入力してください）。';
+    statusMsg.classList.add('error');
+    return;
+  }
+  if (!imageFile) {
+    statusMsg.textContent = '画像ファイルを選択してください。';
+    statusMsg.classList.add('error');
+    return;
+  }
+  if (!ALLOWED_TYPES.includes(imageFile.type)) {
+    statusMsg.textContent = '対応していないファイル形式です（png, jpg, gifのみ）。';
+    statusMsg.classList.add('error');
+    return;
+  }
+  if (imageFile.size > MAX_FILE_SIZE) {
+    statusMsg.textContent = 'ファイルサイズは2MB以下にしてください。';
+    statusMsg.classList.add('error');
+    return;
+  }
+
+  const orderPayload = {
+    cellIds: Array.from(selectedSet),
+    linkUrl,
+    hoverText,
+    purchaserEmail,
+    totalPriceYen: selectedSet.size * PRICE_PER_CELL_YEN
+  };
+
+  stubReserveOrder(orderPayload, imageFile);
+});
+
+/*
+  ============================================================
+  ここが「決済システムと接続するポイント」。
+
+  これ以前のステップ（区画選択・入力検証・画像プレビュー）はすべて完成している。
+  実際に決済へ進む際は、この関数の中身を以下のようなコードに差し替える:
+
+  async function stubReserveOrder(orderPayload, imageFile) {
+    const formData = new FormData();
+    orderPayload.cellIds.forEach(id => formData.append('cellIds', id));
+    formData.append('linkUrl', orderPayload.linkUrl);
+    formData.append('hoverText', orderPayload.hoverText);
+    formData.append('purchaserEmail', orderPayload.purchaserEmail);
+    formData.append('image', imageFile);
+
+    const res = await fetch('/api/cells/reserve', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (!res.ok) {
+      // エラー表示
+      return;
+    }
+
+    // Stripeなど決済ページの用意ができたら、その画面へ移動する
+    window.location.href = data.checkoutUrl;
+  }
+
+  （/api/cells/reserve は、以前作成したSpring Bootバックエンドのエンドポイントと同じ形。
+    バックエンドと接続する際は、URLをそのバックエンドのドメインに合わせて調整すること。）
+  ============================================================
+*/
+function stubReserveOrder(orderPayload, imageFile) {
+  console.log('注文内容（決済システム未接続のため送信はしていません）', orderPayload, imageFile);
+
+  const statusMsg = document.getElementById('statusMsg');
+  statusMsg.textContent =
+    `${orderPayload.cellIds.length.toLocaleString('ja-JP')}区画・合計¥${orderPayload.totalPriceYen.toLocaleString('ja-JP')}（税込）の内容を確認しました。` +
+    '決済システムと接続すると、ここで決済ページに移動します。';
+  statusMsg.classList.add('success');
+}
+
+// ---- 初期描画・レスポンシブ対応 ----
+resizeCanvasToContainer();
+render();
+
+window.addEventListener('resize', resizeCanvasToContainer);
+window.addEventListener('orientationchange', resizeCanvasToContainer);
+</script>
+
+</body>
+</html>
